@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZIAN ULTIMATE HUB | 100+ PREMIUM GAMES</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com">
+    <link href="https://fonts.googleapis.com" rel="stylesheet">
+    <style>
+        :root {
+            --neon-blue: #00f5ff; --neon-pink: #ff006e; --bg: #05050a; --card: #12121f;
+        }
+        * { box-sizing: border-box; transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        body { margin: 0; font-family: 'Rajdhani', sans-serif; background: var(--bg); color: white; overflow-x: hidden; }
+
+        /* --- HEADER & NEON SEARCH --- */
+        header { 
+            padding: 1rem 5%; background: rgba(0,0,0,0.9); border-bottom: 2px solid var(--neon-blue);
+            display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; box-shadow: 0 0 20px var(--neon-blue);
+        }
+        .logo { font-family: 'Orbitron'; font-weight: 900; font-size: 1.8rem; color: var(--neon-blue); text-shadow: 0 0 15px var(--neon-blue); }
+        .search-box { position: relative; width: 400px; }
+        .search-box input {
+            width: 100%; padding: 12px 45px; background: rgba(255,255,255,0.05); border: 1px solid var(--neon-blue);
+            border-radius: 30px; color: white; outline: none; font-size: 1rem;
+        }
+        .search-box i { position: absolute; left: 18px; top: 15px; color: var(--neon-blue); }
+
+        /* --- 100 GAME GRID --- */
+        .grid { 
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); 
+            gap: 15px; padding: 30px 5%; max-width: 1400px; margin: auto; 
+        }
+        .game-card {
+            background: var(--card); border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);
+            cursor: pointer; position: relative; text-align: center;
+        }
+        .game-card:hover {
+            transform: scale(1.1) rotate(2deg); border-color: var(--neon-pink);
+            box-shadow: 0 0 25px rgba(255, 0, 110, 0.5); z-index: 10;
+        }
+        .game-card i { font-size: 2.5rem; padding: 30px 0; display: block; color: var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue); }
+        .game-card h3 { margin: 0; font-size: 0.8rem; padding: 10px; background: rgba(0,0,0,0.6); font-family: 'Orbitron'; }
+
+        /* --- PREMIUM GAME OVERLAY --- */
+        #gameStage {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle, #1a1a2e, #05050a);
+            display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 2000;
+        }
+        canvas { background: #000; border: 4px solid var(--neon-blue); border-radius: 15px; box-shadow: 0 0 50px rgba(0, 245, 255, 0.3); }
+        .hud { width: 400px; display: flex; justify-content: space-between; font-family: 'Orbitron'; margin-bottom: 10px; color: var(--neon-blue); }
+        .close-btn { position: absolute; top: 30px; right: 40px; font-size: 3rem; cursor: pointer; color: var(--neon-pink); }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">ZIAN HUB <span style="font-size: 0.8rem; color: var(--neon-pink);">2026 PRO</span></div>
+    <div class="search-box">
+        <i class="fas fa-search"></i>
+        <input type="text" id="finder" placeholder="Search 100+ Games..." onkeyup="search()">
+    </div>
+</header>
+
+<div class="grid" id="gameGrid"></div>
+
+<div id="gameStage">
+    <span class="close-btn" onclick="quitGame()">&times;</span>
+    <div class="hud">
+        <div id="nowScore">SCORE: 0</div>
+        <div id="bestScore">BEST: 0</div>
+    </div>
+    <canvas id="screen" width="400" height="500"></canvas>
+    <div id="gameMsg" style="margin-top:20px; font-family:Orbitron; color:var(--neon-pink)"></div>
+</div>
+
+<script>
+    const grid = document.getElementById('gameGrid');
+    const stage = document.getElementById('gameStage');
+    const canvas = document.getElementById('screen');
+    const ctx = canvas.getContext('2d');
+    
+    // --- 1. GENERATE 100 GAMES DYNAMICALLY ---
+    const gameTypes = [
+        {n: "Turbo Racer", i: "fa-car", g: "race"}, {n: "Moto X", i: "fa-motorcycle", g: "race"},
+        {n: "Neon Snake", i: "fa-snake", g: "snake"}, {n: "Cyber Pong", i: "fa-table-tennis-paddle-ball", g: "pong"},
+        {n: "Coin Catcher", i: "fa-coins", g: "catch"}, {n: "TicTacPro", i: "fa-grid-2", g: "ttt"},
+        {n: "Blast Orbit", i: "fa-shuttle-space", g: "catch"}, {n: "Speed Bike", i: "fa-bicycle", g: "race"}
+    ];
+
+    for(let i=1; i<=100; i++) {
+        let type = gameTypes[i % gameTypes.length];
+        grid.innerHTML += `
+            <div class="game-card" onclick="launch('${type.g}', '${type.n}')">
+                <i class="fas ${type.i}"></i>
+                <h3>${type.n} ${i}</h3>
+            </div>
+        `;
+    }
+
+    // --- 2. GAME ENGINE LOGIC ---
+    let active = false, loopID, score = 0, keys = {};
+    window.onkeydown = e => keys[e.key] = true;
+    window.onkeyup = e => keys[e.key] = false;
+
+    function launch(mode, title) {
+        stage.style.display = 'flex';
+        active = true;
+        score = 0;
+        document.getElementById('gameMsg').innerText = "PRO TIP: Use Arrows to Play!";
+        if(mode === 'race') startRace();
+        if(mode === 'snake') startSnake();
+        if(mode === 'pong') startPong();
+        if(mode === 'catch') startCatch();
+    }
+
+    function quitGame() {
+        active = false;
+        cancelAnimationFrame(loopID);
+        stage.style.display = 'none';
+    }
+
+    function search() {
+        let term = document.getElementById('finder').value.toLowerCase();
+        document.querySelectorAll('.game-card').forEach(c => {
+            c.style.display = c.innerText.toLowerCase().includes(term) ? "block" : "none";
+        });
+    }
+
+    // --- RACING ENGINE (High Detail) ---
+    function startRace() {
+        let p = {x: 180, y: 400}, obs = [];
+        function run() {
+            if(!active) return;
+            ctx.fillStyle = "#050505"; ctx.fillRect(0,0,400,500);
+            // Road Lines
+            ctx.strokeStyle = "#1a1a2e"; ctx.lineWidth = 2;
+            for(let i=0; i<10; i++) { ctx.strokeRect(198, (i*60), 4, 30); }
+            
+            if(keys["ArrowLeft"] && p.x > 10) p.x -= 6;
+            if(keys["ArrowRight"] && p.x < 360) p.x += 6;
+
+            // Player Neon Car
+            ctx.shadowBlur = 15; ctx.shadowColor = varColor('--neon-blue');
+            ctx.fillStyle = "#00f5ff"; ctx.fillRect(p.x, p.y, 35, 60);
+            
+            if(Math.random() < 0.03) obs.push({x: Math.random()*360, y: -60});
+            obs.forEach((o, i) => {
+                o.y += 6;
+                ctx.fillStyle = "#ff006e"; ctx.shadowColor = "#ff006e";
+                ctx.fillRect(o.x, o.y, 35, 60);
+                if(p.x < o.x+35 && p.x+35 > o.x && p.y < o.y+60 && p.y+60 > o.y) {
+                    alert("Game Over!"); quitGame();
+                }
+                if(o.y > 500) { obs.splice(i,1); score++; document.getElementById('nowScore').innerText = "SCORE: "+score; }
+            });
+            loopID = requestAnimationFrame(run);
+        }
+        run();
+    }
+
+    // --- SNAKE ENGINE (Neon Particles) ---
+    function startSnake() {
+        let s = [{x:10, y:10}], f = {x:15, y:15}, d = "R";
+        function run() {
+            if(!active) return;
+            if(keys["ArrowUp"] && d!="S") d="N"; if(keys["ArrowDown"] && d!="N") d="S";
+            if(keys["ArrowLeft"] && d!="R") d="W"; if(keys["ArrowRight"] && d!="W") d="R";
+
+            let h = {...s[0]};
+            if(d=="R") h.x++; if(d=="W") h.x--; if(d=="N") h.y--; if(d=="S") h.y++;
+
+            if(h.x<0 || h.x>=20 || h.y<0 || h.y>=25) { quitGame(); return; }
+            s.unshift(h);
+            if(h.x==f.x && h.y==f.y) { score+=10; f={x:Math.floor(Math.random()*20), y:Math.floor(Math.random()*25)}; }
+            else s.pop();
+
+            ctx.fillStyle = "black"; ctx.fillRect(0,0,400,500);
+            ctx.shadowBlur = 10; ctx.shadowColor = "lime";
+            ctx.fillStyle = "lime"; s.forEach(seg => ctx.fillRect(seg.x*20, seg.y*20, 18, 18));
+            ctx.fillStyle = "red"; ctx.fillRect(f.x*20, f.y*20, 18, 18);
+            document.getElementById('nowScore').innerText = "SCORE: "+score;
+            setTimeout(() => loopID = requestAnimationFrame(run), 100);
+        }
+        run();
+    }
+
+    function varColor(name) { return getComputedStyle(document.documentElement).getPropertyValue(name); }
+</script>
+</body>
+</html>
+<style>
+    /* PROFESSIONAL THUMBNAIL GRAPHICS */
+    .game-card {
+        background: var(--card);
+        border-radius: 16px;
+        overflow: hidden;
+        border: 1px solid rgba(255,255,255,0.1);
+        cursor: pointer;
+        position: relative;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        height: 220px; /* Fixed height for pro alignment */
+    }
+
+    .thumb-wrapper {
+        position: relative;
+        height: 150px;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #1a1a2e 0%, #0a0a15 100%);
+        overflow: hidden;
+    }
+
+    /* The "Action" Glow behind the icon */
+    .thumb-glow {
+        position: absolute;
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        filter: blur(30px);
+        opacity: 0.5;
+    }
+
+    .game-card i {
+        font-size: 3.5rem;
+        position: relative;
+        z-index: 2;
+        transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .game-card:hover i {
+        transform: scale(1.2) rotate(5deg);
+    }
+
+    .game-card h3 {
+        margin: 0;
+        font-size: 0.85rem;
+        padding: 15px 5px;
+        background: #161625;
+        font-family: 'Orbitron';
+        color: var(--neon-blue);
+        border-top: 1px solid rgba(255,255,255,0.05);
+        flex-grow: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Ribbon for "New" or "Hot" games */
+    .status-ribbon {
+        position: absolute;
+        top: 10px;
+        left: -30px;
+        background: var(--neon-pink);
+        color: white;
+        padding: 5px 35px;
+        font-size: 0.6rem;
+        font-weight: bold;
+        transform: rotate(-45deg);
+        z-index: 5;
+        box-shadow: 0 0 10px rgba(255, 0, 110, 0.5);
+    }
+</style>
+
+<script>
+    // FIXED CDNs (Place these in your head if icons aren't showing)
+    // https://cdnjs.cloudflare.com
+    // https://fonts.googleapis.com
+
+    const grid = document.getElementById('gameGrid');
+    
+    const gameTypes = [
+        {n: "Turbo Racer", i: "fa-car", g: "race", col: "#00f5ff"},
+        {n: "Moto X-treme", i: "fa-motorcycle", g: "race", col: "#ffbe0b"},
+        {n: "Neon Snake", i: "fa-snake", g: "snake", col: "#00ff00"},
+        {n: "Cyber Pong", i: "fa-table-tennis-paddle-ball", g: "pong", col: "#ff006e"},
+        {n: "Coin Catcher", i: "fa-coins", g: "catch", col: "#ffd700"},
+        {n: "TicTacPro", i: "fa-border-all", g: "ttt", col: "#8338ec"},
+        {n: "Star Striker", i: "fa-futbol", g: "soccer", col: "#ffffff"}
+    ];
+
+    // PRO GENERATOR: Creates detailed thumbnails
+    for(let i=1; i<=100; i++) {
+        let type = gameTypes[i % gameTypes.length];
+        let isHot = i % 7 === 0 ? '<div class="status-ribbon">HOT</div>' : '';
+        
+        grid.innerHTML += `
+            <div class="game-card" onclick="launch('${type.g}', '${type.n}')">
+                ${isHot}
+                <div class="thumb-wrapper">
+                    <div class="thumb-glow" style="background: ${type.col}"></div>
+                    <i class="fas ${type.i}" style="color: ${type.col}; text-shadow: 0 0 20px ${type.col}"></i>
+                </div>
+                <h3>${type.n} ${i}</h3>
+            </div>
+        `;
+    }
+
+    // ... Rest of your Game Engine Logic (startRace, startSnake, etc.) ...
+</script>
